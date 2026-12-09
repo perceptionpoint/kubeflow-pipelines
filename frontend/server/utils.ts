@@ -304,3 +304,18 @@ function parseK8sError(error: any): ErrorDetails | undefined {
 export function isAllowedResourceName(name: string): boolean {
   return name.length > 0 && name.length <= 63 && /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/.test(name);
 }
+
+/**
+ * Checks an S3 bucket name: like isAllowedResourceName, but dots are allowed
+ * (e.g. 'kubeflow-pipelines-ap01.prod.us-ashburn-1'). Only use it where the
+ * bucket goes into an object store request path, never where it can become a URL host.
+ */
+export function isAllowedBucketName(name: string): boolean {
+  return (
+    name.length >= 3 &&
+    name.length <= 63 &&
+    /^[a-z0-9][-.a-z0-9]*[a-z0-9]$/.test(name) &&
+    !name.includes('..') &&
+    !/^\d+\.\d+\.\d+\.\d+$/.test(name)
+  );
+}

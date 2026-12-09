@@ -18,6 +18,7 @@ import {
   findFileOnPodVolume,
   parseJSONString,
   isAllowedResourceName,
+  isAllowedBucketName,
 } from '../utils.js';
 import { createMinioClient, getObjectStream } from '../minio-helper.js';
 import * as serverInfo from '../helpers/server-info.js';
@@ -115,7 +116,13 @@ export function getArtifactsHandler({
       res.status(500).send('Storage bucket is missing from artifact request');
       return;
     }
-    if (!isAllowedResourceName(bucket)) {
+    // minio and s3 go through minio-js, which keeps the configured endpoint as the host, so dots are safe.
+    // http/https can put the bucket in the URL host, and volume uses it as a k8s volume name.
+    const isAllowedBucket =
+      source === 'minio' || source === 's3'
+        ? isAllowedBucketName(bucket)
+        : isAllowedResourceName(bucket);
+    if (!isAllowedBucket) {
       res.status(500).send('Invalid bucket name');
       return;
     }
