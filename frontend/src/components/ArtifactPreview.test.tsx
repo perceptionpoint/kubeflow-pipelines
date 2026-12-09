@@ -83,7 +83,7 @@ describe('ArtifactPreview', () => {
         <ArtifactPreview value={'minio://bucket/key'} namespace={'kubeflow'} />
       </CommonTestWrapper>,
     );
-    await waitFor(() => screen.getByText('minio://bucket/key'));
+    await waitFor(() => screen.getByText('s3://bucket/key'));
     await waitFor(() =>
       expect(screen.getByText('View All').getAttribute('href')).toEqual(
         'artifacts/get?source=minio&namespace=kubeflow&bucket=bucket&key=key',
@@ -104,7 +104,7 @@ describe('ArtifactPreview', () => {
         />
       </CommonTestWrapper>,
     );
-    await waitFor(() => screen.getByText('minio://bucket/key'));
+    await waitFor(() => screen.getByText('s3://bucket/key'));
     await waitFor(() => screen.getByText(`012 345 ...`));
   });
 
@@ -120,7 +120,7 @@ describe('ArtifactPreview', () => {
         />
       </CommonTestWrapper>,
     );
-    await waitFor(() => screen.getByText('minio://bucket/key'));
+    await waitFor(() => screen.getByText('s3://bucket/key'));
     await waitFor(() => screen.getByText(`012 345 67 ...`));
   });
 });

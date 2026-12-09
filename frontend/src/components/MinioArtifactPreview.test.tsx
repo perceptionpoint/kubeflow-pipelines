@@ -167,9 +167,9 @@ describe('MinioArtifactPreview', () => {
               href="artifacts/minio/foo/bar"
               rel="noopener"
               target="_blank"
-              title="minio://foo/bar"
+              title="s3://foo/bar"
             >
-              minio://foo/bar
+              s3://foo/bar
             </a>
             <span
               class="separater_f1lhp8th"
@@ -224,9 +224,9 @@ describe('MinioArtifactPreview', () => {
               href="artifacts/minio/foo/bar?namespace=namespace"
               rel="noopener"
               target="_blank"
-              title="minio://foo/bar"
+              title="s3://foo/bar"
             >
-              minio://foo/bar
+              s3://foo/bar
             </a>
             <span
               class="separater_f1lhp8th"
@@ -281,9 +281,9 @@ describe('MinioArtifactPreview', () => {
               href="artifacts/minio/foo/bar"
               rel="noopener"
               target="_blank"
-              title="minio://foo/bar"
+              title="s3://foo/bar"
             >
-              minio://foo/bar
+              s3://foo/bar
             </a>
             <span
               class="separater_f1lhp8th"
@@ -332,9 +332,9 @@ describe('MinioArtifactPreview', () => {
               href="artifacts/minio/foo/bar"
               rel="noopener"
               target="_blank"
-              title="minio://foo/bar"
+              title="s3://foo/bar"
             >
-              minio://foo/bar
+              s3://foo/bar
             </a>
             <span
               class="separater_f1lhp8th"
@@ -394,9 +394,9 @@ describe('MinioArtifactPreview', () => {
               href="artifacts/minio/foo/bar"
               rel="noopener"
               target="_blank"
-              title="minio://foo/bar"
+              title="s3://foo/bar"
             >
-              minio://foo/bar
+              s3://foo/bar
             </a>
             <span
               class="separater_f1lhp8th"
@@ -456,9 +456,9 @@ describe('MinioArtifactPreview', () => {
               href="artifacts/minio/foo/bar"
               rel="noopener"
               target="_blank"
-              title="minio://foo/bar"
+              title="s3://foo/bar"
             >
-              minio://foo/bar
+              s3://foo/bar
             </a>
             <span
               class="separater_f1lhp8th"

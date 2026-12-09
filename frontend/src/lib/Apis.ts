@@ -334,6 +334,11 @@ export class Apis {
     if (source === StorageService.GCS) {
       platform = 'gs'; // GCS link starts with gs://
     }
+    // FORK: Argo artifacts on a non-AWS S3 endpoint (our OCI Object Storage) are fetched through
+    // the 'minio' source, which untars them; label them as the S3 objects they are.
+    if (source === StorageService.MINIO) {
+      platform = 's3';
+    }
     return `${platform}://${bucket}/${key}`;
   }
 
