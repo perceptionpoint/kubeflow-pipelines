@@ -12,7 +12,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 import { PassThrough } from 'stream';
-import { PreviewStream, findFileOnPodVolume, resolveFilePathOnVolume } from './utils.js';
+import {
+  PreviewStream,
+  findFileOnPodVolume,
+  isAllowedBucketName,
+  resolveFilePathOnVolume,
+} from './utils.js';
 
 describe('utils', () => {
   describe('PreviewStream', () => {
@@ -207,6 +212,41 @@ describe('utils', () => {
         '',
         'File a/b/c not mounted, expecting the file to be inside volume mount subpath other',
       ]);
+    });
+  });
+
+  describe('isAllowedBucketName', () => {
+    it.each([
+      'ml-pipeline',
+      'mlpipeline',
+      'abc',
+      'kubeflow-pipelines-ap01.prod.us-ashburn-1',
+      'a'.repeat(63),
+    ])('accepts %s', name => {
+      expect(isAllowedBucketName(name)).toBe(true);
+    });
+
+    it.each([
+      '',
+      'ab',
+      'a'.repeat(64),
+      'ML-Pipeline',
+      '-ml-pipeline',
+      'ml-pipeline-',
+      '.ml-pipeline',
+      'ml-pipeline.',
+      'ml..pipeline',
+      '192.168.5.4',
+      'ml_pipeline',
+      'ml-pipeline/other',
+      '../ml-pipeline',
+      'evil.com:8080',
+      'user@evil.com',
+      'ml-pipeline?x=1',
+      'ml-pipeline#x',
+      'ml pipeline',
+    ])('rejects %s', name => {
+      expect(isAllowedBucketName(name)).toBe(false);
     });
   });
 });

@@ -838,6 +838,45 @@ describe('/artifacts', () => {
         )
         .expect(500, 'Object key too long');
     });
+
+    it('responds with a minio artifact from a bucket name with dots', async () => {
+      (MinioClient as any).mockImplementation(function() {
+        return {
+          getObject: async (bucket: string, key: string) => {
+            if (
+              bucket !== 'kubeflow-pipelines-ap01.prod.us-ashburn-1' ||
+              key !== 'hello/world.txt'
+            ) {
+              throw new Error(`Unable to retrieve ${bucket}/${key} artifact.`);
+            }
+            const objStream = new PassThrough();
+            objStream.end(artifactContent);
+            return objStream;
+          },
+        };
+      });
+      const configs = loadConfigs(argv, {});
+      app = new UIServer(configs);
+
+      const request = requests(app.app);
+      await request
+        .get(
+          '/artifacts/get?source=minio&bucket=kubeflow-pipelines-ap01.prod.us-ashburn-1&key=hello%2Fworld.txt',
+        )
+        .expect(200, artifactContent);
+    });
+
+    it('rejects a bucket name with dots if source=http', async () => {
+      mockedFetch.mockClear();
+      const configs = loadConfigs(argv, {});
+      app = new UIServer(configs);
+
+      const request = requests(app.app);
+      await request
+        .get('/artifacts/get?source=http&bucket=evil.example.com&key=hello%2Fworld.txt')
+        .expect(500, 'Invalid bucket name');
+      expect(mockedFetch).not.toBeCalled();
+    });
   });
 
   describe('/:source/:bucket/:key', () => {
