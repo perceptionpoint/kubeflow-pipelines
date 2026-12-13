@@ -269,8 +269,8 @@ class RunDetails extends Page<RunDetailsInternalProps, RunDetailsState> {
       ? 'logs-dash.internal.us-ashburn-1.dev.ap01.fortimail.io:5601'
       : 'logs-dash.internal.us-ashburn-1.prod.ap01.fortimail.io:5601';
     const logsIndexPatternId = isDev
-      ? 'ffe37620-4dd2-11eb-a5fd-336c91f3582d'
-      : '33e16f70-8f71-11ea-a3d5-1b13f24e3999';
+      ? 'b5cede30-7ac7-11f1-9063-fd139ccaba2d'
+      : 'b336ed80-f703-11f1-9aad-01673d26a29e';
     if (logsHost && logsIndexPatternId && selectedNodeName) {
       stackdriverK8sLogsUrl = `https://${logsHost}/app/discover#/?_g=(filters:!(),refreshInterval:(pause:!t,value:0),time:(from:now-7d,to:now))&_a=(columns:!(_source),filters:!(('$state':(store:appState),meta:(alias:!n,disabled:!f,index:'${logsIndexPatternId}',key:type,negate:!f,params:(query:pplogger),type:phrase),query:(match_phrase:(type:pplogger))),('$state':(store:appState),meta:(alias:!n,disabled:!f,index:'${logsIndexPatternId}',key:kubernetes.container_name,negate:!f,params:(query:main),type:phrase),query:(match_phrase:(kubernetes.container_name:main))),('$state':(store:appState),meta:(alias:!n,disabled:!f,index:'${logsIndexPatternId}',key:kubernetes.pod_name,negate:!f,params:(query:${selectedNodeName}),type:phrase),query:(match_phrase:(kubernetes.pod_name:${selectedNodeName})))),index:'${logsIndexPatternId}',interval:auto,query:(language:kuery,query:''),sort:!())`;
     }
