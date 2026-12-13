@@ -1186,7 +1186,7 @@ describe('RunDetails', () => {
                 rel="noopener noreferrer"
                 target="_blank"
               >
-                Stackdriver Kubernetes Monitoring
+                Logs Opensearch
               </a>
               .
             </div>
@@ -1321,7 +1321,7 @@ describe('RunDetails', () => {
                 rel="noopener noreferrer"
                 target="_blank"
               >
-                Stackdriver Kubernetes Monitoring
+                Logs Opensearch
               </a>
               .
             </div>
@@ -1390,7 +1390,21 @@ describe('RunDetails', () => {
                 </button>
               </div>
             </div>
-            
+            <div
+              class="f4k0h41"
+            >
+              Logs can also be viewed in
+               
+              <a
+                class="link_fvmzhfr unstyled_f1ikaigl"
+                href="https://logs-dash.internal.us-ashburn-1.prod.ap01.fortimail.io:5601/_dashboards/app/discover#/?_g=(filters:!(),refreshInterval:(pause:!t,value:0),time:(from:now-7d,to:now))&_a=(columns:!(_source),filters:!(('$state':(store:appState),meta:(alias:!n,disabled:!f,index:'33e16f70-8f71-11ea-a3d5-1b13f24e3999',key:type,negate:!f,params:(query:pplogger),type:phrase),query:(match_phrase:(type:pplogger))),('$state':(store:appState),meta:(alias:!n,disabled:!f,index:'33e16f70-8f71-11ea-a3d5-1b13f24e3999',key:kubernetes.container_name,negate:!f,params:(query:main),type:phrase),query:(match_phrase:(kubernetes.container_name:main))),('$state':(store:appState),meta:(alias:!n,disabled:!f,index:'33e16f70-8f71-11ea-a3d5-1b13f24e3999',key:kubernetes.pod_name,negate:!f,params:(query:workflow1-template1-node1),type:phrase),query:(match_phrase:(kubernetes.pod_name:workflow1-template1-node1)))),index:'33e16f70-8f71-11ea-a3d5-1b13f24e3999',interval:auto,query:(language:kuery,query:''),sort:!())"
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                Logs Opensearch
+              </a>
+              .
+            </div>
           </div>
         </div>
       `);
