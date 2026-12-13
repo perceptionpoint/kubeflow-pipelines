@@ -16,6 +16,8 @@
 
 import * as React from 'react';
 import ArrowRight from '@material-ui/icons/ArrowRight';
+import Button from '@material-ui/core/Button';
+import ButtonGroup from '@material-ui/core/ButtonGroup';
 import Checkbox from '@material-ui/core/Checkbox';
 import ChevronLeft from '@material-ui/icons/ChevronLeft';
 import ChevronRight from '@material-ui/icons/ChevronRight';
@@ -36,7 +38,8 @@ import { logger } from '../lib/Utils';
 import { debounce } from 'lodash';
 import { InputAdornment } from '@material-ui/core';
 import { CustomTableRow } from './CustomTableRow';
-import { V2beta1Filter, V2beta1PredicateOperation } from 'src/apisv2beta1/filter';
+import { V2beta1Filter, V2beta1Predicate, V2beta1PredicateOperation } from 'src/apisv2beta1/filter';
+import { devExperimentPredicates, listDevExperimentIds } from '../lib/DevExperiments';
 import { ApiFilter, PredicateOp } from 'src/apis/filter';
 
 export enum ExpandState {
@@ -65,6 +68,34 @@ export interface Row {
 }
 
 const rowHeight = 40;
+
+// FORK: quick filter on dev experiments (see lib/DevExperiments), remembered in localStorage
+export enum DevFilter {
+  ALL = 'all',
+  DEV = 'dev',
+  NON_DEV = 'non-dev',
+}
+const DEV_FILTER_STORAGE_KEY = 'kfp.devFilter';
+
+function loadDevFilter(): DevFilter {
+  try {
+    const stored = localStorage.getItem(DEV_FILTER_STORAGE_KEY);
+    if (Object.values(DevFilter).includes(stored as DevFilter)) {
+      return stored as DevFilter;
+    }
+  } catch {
+    // Storage is unavailable (e.g. blocked site data); fall back to the default.
+  }
+  return DevFilter.ALL;
+}
+
+function saveDevFilter(devFilter: DevFilter): void {
+  try {
+    localStorage.setItem(DEV_FILTER_STORAGE_KEY, devFilter);
+  } catch {
+    // Not remembering the choice is fine.
+  }
+}
 
 export const css = stylesheet({
   cell: {
@@ -127,6 +158,14 @@ export const css = stylesheet({
   },
   filterBox: {
     margin: '16px 0',
+  },
+  filterRow: {
+    alignItems: 'center',
+    display: 'flex',
+  },
+  devFilter: {
+    flexShrink: 0,
+    marginLeft: 16,
   },
   footer: {
     borderBottom: '1px solid ' + color.divider,
@@ -194,6 +233,9 @@ interface CustomTableProps {
   isCalledByV1?: boolean;
   setFilterString?: (filterString: string) => void;
   noFilterBox?: boolean;
+  // FORK: show the dev quick filter (v2 API only), and the namespace to look dev experiments up in
+  showDevFilter?: boolean;
+  devFilterNamespace?: string;
   reload: (request: ListRequest) => Promise<string>;
   rows: Row[];
   selectedIds?: string[];
@@ -205,6 +247,7 @@ interface CustomTableProps {
 
 interface CustomTableState {
   currentPage: number;
+  devFilter: DevFilter;
   filterString: string;
   filterStringEncoded: string;
   isBusy: boolean;
@@ -226,15 +269,13 @@ export default class CustomTable extends React.Component<CustomTableProps, Custo
   constructor(props: CustomTableProps) {
     super(props);
 
+    const devFilter = this._devFilterEnabled() ? loadDevFilter() : DevFilter.ALL;
     this.state = {
       currentPage: 0,
+      devFilter,
       filterString: this.props.initialFilterString || '',
-      filterStringEncoded:
-        this.props.initialFilterString && this.props.isCalledByV1
-          ? this._createAndEncodeFilterV1(this.props.initialFilterString)
-          : this.props.initialFilterString
-          ? this._createAndEncodeFilterV2(this.props.initialFilterString)
-          : '',
+      // The dev filter needs the dev experiment IDs, so componentDidMount adds it
+      filterStringEncoded: this._encodeFilter(this.props.initialFilterString || '', []),
       isBusy: false,
       maxPageIndex: Number.MAX_SAFE_INTEGER,
       pageSize: 10,
@@ -285,7 +326,11 @@ export default class CustomTable extends React.Component<CustomTableProps, Custo
   }
 
   public componentDidMount(): void {
-    this._pageChanged(0);
+    if (this.state.devFilter !== DevFilter.ALL) {
+      this._requestFilter(this.state.filterString);
+    } else {
+      this._pageChanged(0);
+    }
   }
 
   public componentWillUnmount(): void {
@@ -303,7 +348,7 @@ export default class CustomTable extends React.Component<CustomTableProps, Custo
       <div className={commonCss.pageOverflowHidden}>
         {/* Filter/Search bar */}
         {!this.props.noFilterBox && (
-          <div>
+          <div className={this._devFilterEnabled() ? css.filterRow : undefined}>
             <Input
               id='tableFilterBox'
               label={this.props.filterLabel || 'Filter'}
@@ -326,6 +371,24 @@ export default class CustomTable extends React.Component<CustomTableProps, Custo
                 ),
               }}
             />
+            {this._devFilterEnabled() && (
+              <ButtonGroup size='small' color='primary' className={css.devFilter}>
+                {[
+                  [DevFilter.ALL, 'All'],
+                  [DevFilter.DEV, 'Dev'],
+                  [DevFilter.NON_DEV, 'Non-dev'],
+                ].map(([value, label]) => (
+                  <Button
+                    key={value}
+                    id={`devFilter-${value}`}
+                    variant={this.state.devFilter === value ? 'contained' : 'outlined'}
+                    onClick={() => this.handleDevFilterChange(value as DevFilter)}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </ButtonGroup>
+            )}
           </div>
         )}
 
@@ -525,16 +588,43 @@ export default class CustomTable extends React.Component<CustomTableProps, Custo
     );
   };
 
+  public handleDevFilterChange = (devFilter: DevFilter) => {
+    saveDevFilter(devFilter);
+    this._debouncedFilterRequest.cancel();
+    this.setStateSafe(
+      { devFilter },
+      async () => await this._requestFilter(this.state.filterString),
+    );
+  };
+
   // Exposed for testing
   protected async _requestFilter(filterString?: string): Promise<void> {
-    const filterStringEncoded =
-      filterString && this.props.isCalledByV1
-        ? this._createAndEncodeFilterV1(filterString)
-        : filterString
-        ? this._createAndEncodeFilterV2(filterString)
-        : '';
+    let devPredicates: V2beta1Predicate[] = [];
+    if (this._devFilterEnabled() && this.state.devFilter !== DevFilter.ALL) {
+      try {
+        const ids = await listDevExperimentIds(this.props.devFilterNamespace);
+        devPredicates = devExperimentPredicates(ids, this.state.devFilter === DevFilter.DEV);
+      } catch (err) {
+        logger.error('Could not list the dev experiments: ', err);
+      }
+    }
+    const filterStringEncoded = this._encodeFilter(filterString || '', devPredicates);
     this.setStateSafe({ filterStringEncoded });
     this._resetToFirstPage(await this.reload({ filter: filterStringEncoded }));
+  }
+
+  private _devFilterEnabled(): boolean {
+    return !!this.props.showDevFilter && !this.props.noFilterBox && !this.props.isCalledByV1;
+  }
+
+  private _encodeFilter(filterString: string, devPredicates: V2beta1Predicate[]): string {
+    if (this.props.isCalledByV1) {
+      return filterString ? this._createAndEncodeFilterV1(filterString) : '';
+    }
+    if (!filterString && !devPredicates.length) {
+      return '';
+    }
+    return this._createAndEncodeFilterV2(filterString, devPredicates);
   }
 
   private _createAndEncodeFilterV1(filterString: string): string {
@@ -551,17 +641,20 @@ export default class CustomTable extends React.Component<CustomTableProps, Custo
     return encodeURIComponent(JSON.stringify(filter));
   }
 
-  private _createAndEncodeFilterV2(filterString: string): string {
-    const filter: V2beta1Filter = {
-      predicates: [
-        {
-          // TODO: remove this hardcoding once more sophisticated filtering is supported
-          key: 'name',
-          operation: V2beta1PredicateOperation.ISSUBSTRING,
-          string_value: filterString,
-        },
-      ],
-    };
+  private _createAndEncodeFilterV2(
+    filterString: string,
+    devPredicates: V2beta1Predicate[] = [],
+  ): string {
+    const filter: V2beta1Filter = { predicates: [] };
+    if (filterString) {
+      filter.predicates!.push({
+        // TODO: remove this hardcoding once more sophisticated filtering is supported
+        key: 'name',
+        operation: V2beta1PredicateOperation.ISSUBSTRING,
+        string_value: filterString,
+      });
+    }
+    filter.predicates!.push(...devPredicates);
     return encodeURIComponent(JSON.stringify(filter));
   }
 
