@@ -184,6 +184,9 @@ class RunList extends React.PureComponent<RunListProps, RunListState> {
           disableSorting={this.props.disableSorting}
           disableSelection={this.props.disableSelection}
           noFilterBox={this.props.noFilterBox}
+          // FORK: not for runIdListMask (filtered client-side) or a single experiment's runs
+          showDevFilter={!Array.isArray(this.props.runIdListMask) && !this.props.experimentIdMask}
+          devFilterNamespace={this.props.namespaceMask}
           emptyMessage={
             `No` +
             `${

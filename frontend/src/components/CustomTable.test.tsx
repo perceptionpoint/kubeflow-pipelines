@@ -21,6 +21,7 @@ import CustomTable, { Column, ExpandState, Row } from './CustomTable';
 import TestUtils from '../TestUtils';
 import { V2beta1PredicateOperation } from '../apisv2beta1/filter';
 import { logger } from 'src/lib/Utils';
+import { Apis } from 'src/lib/Apis';
 
 type CustomTableProps = React.ComponentProps<typeof CustomTable>;
 
@@ -718,6 +719,170 @@ describe('CustomTable', () => {
         sortBy: '',
       }),
     );
+  });
+
+  // FORK: dev quick filter
+  describe('dev filter', () => {
+    const listExperimentsSpy = vi.spyOn(Apis.experimentServiceApiV2, 'listExperiments');
+
+    beforeEach(() => {
+      // Two pages; 'XDR: devXtwo' only matches because the API's LIKE treats '_' as a wildcard
+      listExperimentsSpy.mockImplementation(async (pageToken?: string) =>
+        pageToken
+          ? { experiments: [{ experiment_id: 'id3', display_name: 'XDR: dev_three' }] }
+          : {
+              experiments: [
+                { experiment_id: 'id1', display_name: 'HL: dev_one' },
+                { experiment_id: 'id2', display_name: 'XDR: devXtwo' },
+              ],
+              next_page_token: 'page2',
+            },
+      );
+    });
+
+    afterEach(() => {
+      localStorage.clear();
+      listExperimentsSpy.mockReset();
+    });
+
+    function encoded(predicates: object[]): string {
+      return encodeURIComponent(JSON.stringify({ predicates }));
+    }
+
+    const nonDev = [
+      { key: 'experiment_id', operation: V2beta1PredicateOperation.NOTEQUALS, string_value: 'id1' },
+      { key: 'experiment_id', operation: V2beta1PredicateOperation.NOTEQUALS, string_value: 'id3' },
+    ];
+
+    it('is hidden unless showDevFilter is set', async () => {
+      renderTable({ rows, columns });
+      expect(screen.queryByText('Non-dev')).toBeNull();
+    });
+
+    it('is hidden for v1 API tables', async () => {
+      renderTable({ rows, columns, showDevFilter: true, isCalledByV1: true });
+      expect(screen.queryByText('Non-dev')).toBeNull();
+    });
+
+    it('excludes the dev experiments, with the text filter, and remembers the choice', async () => {
+      const reload = vi.fn(async () => '');
+      const wrapper = renderTable({
+        rows,
+        columns,
+        reload,
+        showDevFilter: true,
+        devFilterNamespace: 'ns',
+      });
+      await TestUtils.flushPromises();
+
+      fireEvent.click(screen.getByText('Non-dev'));
+      await waitFor(() =>
+        expect(reload).toHaveBeenLastCalledWith(
+          expect.objectContaining({ filter: encoded(nonDev) }),
+        ),
+      );
+      expect(listExperimentsSpy).toHaveBeenCalledWith(
+        '',
+        100,
+        undefined,
+        encoded([
+          { key: 'name', operation: V2beta1PredicateOperation.ISSUBSTRING, string_value: 'dev_' },
+        ]),
+        'ns',
+      );
+      expect(listExperimentsSpy).toHaveBeenCalledWith(
+        'page2',
+        100,
+        undefined,
+        expect.anything(),
+        'ns',
+      );
+
+      await wrapper.instance()._requestFilter('test filter');
+      expect(reload).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          filter: encoded([
+            {
+              key: 'name',
+              operation: V2beta1PredicateOperation.ISSUBSTRING,
+              string_value: 'test filter',
+            },
+            ...nonDev,
+          ]),
+        }),
+      );
+      wrapper.unmount();
+
+      // A new table starts from the remembered choice, without an unfiltered load first
+      const reload2 = vi.fn(async () => '');
+      renderTable({ rows, columns, reload: reload2, showDevFilter: true });
+      await waitFor(() => expect(reload2).toHaveBeenCalled());
+      expect(reload2).toHaveBeenCalledTimes(1);
+      expect(reload2).toHaveBeenLastCalledWith(
+        expect.objectContaining({ filter: encoded(nonDev) }),
+      );
+    });
+
+    it('keeps only the dev experiments for "Dev" and drops the filter for "All"', async () => {
+      const reload = vi.fn(async () => '');
+      renderTable({ rows, columns, reload, showDevFilter: true });
+      await TestUtils.flushPromises();
+
+      fireEvent.click(screen.getByText('Dev'));
+      await waitFor(() =>
+        expect(reload).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            filter: encoded([
+              {
+                key: 'experiment_id',
+                operation: V2beta1PredicateOperation.IN,
+                string_values: { values: ['id1', 'id3'] },
+              },
+            ]),
+          }),
+        ),
+      );
+
+      fireEvent.click(screen.getByText('All'));
+      await waitFor(() =>
+        expect(reload).toHaveBeenLastCalledWith(expect.objectContaining({ filter: '' })),
+      );
+    });
+
+    it('matches nothing for "Dev" when there are no dev experiments', async () => {
+      listExperimentsSpy.mockImplementation(async () => ({}));
+      const reload = vi.fn(async () => '');
+      renderTable({ rows, columns, reload, showDevFilter: true });
+      await TestUtils.flushPromises();
+
+      fireEvent.click(screen.getByText('Dev'));
+      await waitFor(() =>
+        expect(reload).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            filter: encoded([
+              {
+                key: 'experiment_id',
+                operation: V2beta1PredicateOperation.EQUALS,
+                string_value: '',
+              },
+            ]),
+          }),
+        ),
+      );
+    });
+
+    it('loads unfiltered if the dev experiments cannot be listed', async () => {
+      listExperimentsSpy.mockImplementation(async () => {
+        throw new Error('boom');
+      });
+      const reload = vi.fn(async () => '');
+      renderTable({ rows, columns, reload, showDevFilter: true });
+      await TestUtils.flushPromises();
+
+      fireEvent.click(screen.getByText('Dev'));
+      await waitFor(() => expect(reload).toHaveBeenCalledTimes(2));
+      expect(reload).toHaveBeenLastCalledWith(expect.objectContaining({ filter: '' }));
+    });
   });
 
   it('The setFilterString method is called when the filter text is changed', async () => {

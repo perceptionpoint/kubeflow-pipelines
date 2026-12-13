@@ -133,6 +133,8 @@ export class ExperimentList extends Page<{ namespace?: string }, ExperimentListS
           toggleExpansion={this._toggleRowExpand.bind(this)}
           getExpandComponent={this._getExpandedExperimentComponent.bind(this)}
           filterLabel='Filter experiments'
+          showDevFilter={true}
+          devFilterNamespace={this.props.namespace || undefined}
           emptyMessage='No experiments found. Click "Create experiment" to start.'
         />
       </div>
